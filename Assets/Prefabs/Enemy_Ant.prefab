@@ -13,7 +13,11 @@ GameObject:
   - component: {fileID: 1339156861539378137}
   - component: {fileID: 2131419169300989856}
   - component: {fileID: 1341154293978364298}
+<<<<<<< HEAD
+  - component: {fileID: 7819018902690083131}
+=======
   - component: {fileID: 2508362755656765346}
+>>>>>>> c9d848ddd7ae680645111d0604555d741df7b3ad
   m_Layer: 0
   m_Name: Enemy_Ant
   m_TagString: Enemy
@@ -187,8 +191,13 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   m_Size: {x: 0.76569563, y: 0.28125525}
+<<<<<<< HEAD
+  m_EdgeRadius: 0
+--- !u!114 &7819018902690083131
+=======
   m_EdgeRadius: 0.001
 --- !u!114 &2508362755656765346
+>>>>>>> c9d848ddd7ae680645111d0604555d741df7b3ad
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -197,8 +206,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 1347912883158583385}
   m_Enabled: 1
   m_EditorHideFlags: 0
+<<<<<<< HEAD
+  m_Script: {fileID: 11500000, guid: 55897efd07ae420449577a2b66bc494e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyOffscreenPause
+  stopRigidbody2D: 1
+  stopAnimator: 1
+  disableOtherScripts: 1
+=======
   m_Script: {fileID: 11500000, guid: df135edc14057d848aa0276461c39219, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Enemy
   maxHp: 100
   damage: 10
+>>>>>>> c9d848ddd7ae680645111d0604555d741df7b3ad

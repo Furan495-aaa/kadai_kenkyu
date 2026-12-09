@@ -12,7 +12,7 @@ public class TitleManager : MonoBehaviour
     private struct SeSetting
     {
         public AudioClip clip;
-        [Range(0f, 1.5f)] public float volumeScale;
+        [Range(0f, 3f)] public float volumeScale;
         // マイナス値: 先行再生の秒数 / 0: 同時 / プラス値: 遅延秒数
         [Range(-2f, 2f)] public float timingOffsetSeconds;
     }
@@ -25,6 +25,7 @@ public class TitleManager : MonoBehaviour
     [SerializeField] private GameObject pressAnyKeyText;
     [SerializeField] private GameObject menuButtonsGroup;
     [SerializeField] private Button startButton;
+    [SerializeField] private Button backButton; // 2つ目のボタン（押すとBackspaceと同じ動作）
 
     [Header("サウンド設定（SEごとに個別調整）")]
     [SerializeField] private AudioSource seAudioSource;
@@ -37,6 +38,7 @@ public class TitleManager : MonoBehaviour
     [SerializeField] private float pressAnyKeyFlashInterval = 0.06f;
 
     private TMP_Text pressAnyKeyTMP;
+    private Graphic[] pressAnyKeyGraphics;
     private TMP_Text[] menuButtonTexts;
     private bool isMenuOpened = false;
     private bool isTransitioning = false;
@@ -53,15 +55,29 @@ public class TitleManager : MonoBehaviour
             seAudioSource = GetComponent<AudioSource>();
         }
 
+        if (startButton != null)
+        {
+            startButton.onClick.RemoveListener(OnClickStartButton);
+            startButton.onClick.AddListener(OnClickStartButton);
+        }
+
+        if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(OnClickBackButton);
+            backButton.onClick.AddListener(OnClickBackButton);
+        }
+
         if (pressAnyKeyText != null)
         {
-            pressAnyKeyText.SetActive(true);
             pressAnyKeyTMP = pressAnyKeyText.GetComponent<TMP_Text>();
+            pressAnyKeyGraphics = pressAnyKeyText.GetComponentsInChildren<Graphic>(true);
+            pressAnyKeyText.SetActive(true);
+            SetPressAnyKeyRaycastEnabled(true);
         }
 
         if (menuButtonsGroup != null)
         {
-            menuButtonTexts = menuButtonsGroup.GetComponentsInChildren<TMP_Text>();
+            menuButtonTexts = menuButtonsGroup.GetComponentsInChildren<TMP_Text>(true);
             menuButtonsGroup.SetActive(false);
         }
 
@@ -100,8 +116,7 @@ public class TitleManager : MonoBehaviour
         // Backspaceキーでキャンセルしてタイトル待機に戻る
         if (Input.GetKeyDown(KeyCode.Backspace))
         {
-            TriggerSe(cancelSE);
-            ReturnToTitleWait();
+            CancelToTitleWait();
             return;
         }
 
@@ -117,6 +132,32 @@ public class TitleManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void SetPressAnyKeyRaycastEnabled(bool enabled)
+    {
+        if (pressAnyKeyGraphics == null) return;
+
+        foreach (var graphic in pressAnyKeyGraphics)
+        {
+            if (graphic != null)
+            {
+                graphic.raycastTarget = enabled;
+            }
+        }
+    }
+
+    // 2つ目のボタン（またはOn Click）から呼ばれるキャンセル処理
+    public void OnClickBackButton()
+    {
+        if (!isMenuOpened || isTransitioning) return;
+        CancelToTitleWait();
+    }
+
+    private void CancelToTitleWait()
+    {
+        TriggerSe(cancelSE);
+        ReturnToTitleWait();
     }
 
     private void PlaySeImmediate(SeSetting setting)
@@ -193,8 +234,18 @@ public class TitleManager : MonoBehaviour
         isTransitioning = false;
         lastSelectedObj = null;
 
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+
         if (menuButtonsGroup != null) menuButtonsGroup.SetActive(false);
-        if (pressAnyKeyText != null) pressAnyKeyText.SetActive(true);
+
+        if (pressAnyKeyText != null)
+        {
+            pressAnyKeyText.SetActive(true);
+            SetPressAnyKeyRaycastEnabled(true);
+        }
     }
 
     private IEnumerator PressedBlinkAndOpenMenuRoutine()
@@ -245,6 +296,11 @@ public class TitleManager : MonoBehaviour
         if (isTransitioning) return;
         isTransitioning = true;
 
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+
         PlaySeImmediate(submitSE);
 
         if (playerMoveScript != null)
@@ -275,6 +331,7 @@ public class TitleManager : MonoBehaviour
         isMenuOpened = true;
         isTransitioning = false;
 
+        SetPressAnyKeyRaycastEnabled(false);
         if (pressAnyKeyText != null) pressAnyKeyText.SetActive(false);
         if (menuButtonsGroup != null) menuButtonsGroup.SetActive(true);
 

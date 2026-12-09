@@ -1,12 +1,13 @@
 using System.Collections;
+using System.Reflection;
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
 public class Landmine : MonoBehaviour
 {
     [Header("検知・タイミング設定")]
-    [Tooltip("反応するタグ（例: Player, Enemy）")]
-    [SerializeField] private string[] triggerTags = { "Player" };
+    [Tooltip("地雷を起動させるタグ（例: Player, Enemy）")]
+    [SerializeField] private string[] triggerTags = { "Player", "Enemy" };
 
     [Tooltip("踏まれてから爆発するまでの時間（秒）")]
     [SerializeField] private float fuseDelay = 0.3f;
@@ -19,13 +20,16 @@ public class Landmine : MonoBehaviour
     [SerializeField] private float explosionRadius = 2.0f;
 
     [Tooltip("爆発ダメージ")]
-    [SerializeField] private int damage = 100;
+    [SerializeField] private int damage = 10;
 
     [Tooltip("吹き飛ばす力（ノックバック）")]
     [SerializeField] private float knockbackForce = 10f;
 
-    [Tooltip("ダメージを与える対象のレイヤー")]
+    [Tooltip("ダメージを与える対象のレイヤー（PlayerとEnemyの両方をチェック）")]
     [SerializeField] private LayerMask damageableLayers;
+
+    [Tooltip("エネミー側で呼び出すダメージメソッド名（例: TakeDamage）")]
+    [SerializeField] private string enemyDamageMethodName = "TakeDamage";
 
     [Header("演出（任意）")]
     [SerializeField] private SpriteRenderer spriteRenderer;
@@ -57,21 +61,27 @@ public class Landmine : MonoBehaviour
     {
         if (isTriggered) return;
 
-        if (HasMatchingTag(other.gameObject))
+        if (HasMatchingTagInHierarchy(other.transform))
         {
             isTriggered = true;
             StartCoroutine(ArmAndExplodeRoutine());
         }
     }
 
-    private bool HasMatchingTag(GameObject target)
+    // コライダーが子オブジェクトにある場合も考慮し、自身または親のタグを確認
+    private bool HasMatchingTagInHierarchy(Transform target)
     {
-        foreach (string tagName in triggerTags)
+        Transform current = target;
+        while (current != null)
         {
-            if (!string.IsNullOrEmpty(tagName) && target.CompareTag(tagName))
+            foreach (string tagName in triggerTags)
             {
-                return true;
+                if (!string.IsNullOrEmpty(tagName) && current.CompareTag(tagName))
+                {
+                    return true;
+                }
             }
+            current = current.parent;
         }
         return false;
     }
@@ -121,15 +131,11 @@ public class Landmine : MonoBehaviour
 
         foreach (Collider2D hit in hits)
         {
-            // ダメージ処理（プロジェクトのHealth/ダメージ用コンポーネントに合わせて変更してください）
-            // 例: IDamageable や PlayerHealth など
-            if (hit.TryGetComponent<IDamageable>(out var damageable))
-            {
-                damageable.TakeDamage(damage);
-            }
+            ApplyDamage(hit);
 
             // ノックバック処理（Rigidbody2Dを持つ対象を爆心地から押し出す）
-            if (hit.TryGetComponent<Rigidbody2D>(out var rb))
+            Rigidbody2D rb = hit.GetComponentInParent<Rigidbody2D>();
+            if (rb != null)
             {
                 Vector2 dir = ((Vector2)hit.transform.position - (Vector2)transform.position).normalized;
                 // 少し上方向への跳ね上がりを入れると2Dアクションらしくなりやすい
@@ -138,8 +144,71 @@ public class Landmine : MonoBehaviour
             }
         }
 
-        // 地雷本体を削除（音を鳴らし切る必要がある場合はSE再生用オブジェクトを別にするかDestroy遅延を調整）
         Destroy(gameObject);
+    }
+
+    private void ApplyDamage(Collider2D hit)
+    {
+        // 1. プレイヤー（針と同じ PlayerDamage コンポーネント）
+        PlayerDamage playerDamage = hit.GetComponentInParent<PlayerDamage>();
+        if (playerDamage != null)
+        {
+            playerDamage.TakeDamage(damage, transform.position);
+            return;
+        }
+
+        // 2. エネミー側：指定メソッド名（デフォルト TakeDamage）を探索して呼び出し
+        if (string.IsNullOrEmpty(enemyDamageMethodName)) return;
+
+        MonoBehaviour[] behaviours = hit.GetComponentsInParent<MonoBehaviour>();
+        foreach (MonoBehaviour behaviour in behaviours)
+        {
+            if (behaviour == null) continue;
+
+            System.Type type = behaviour.GetType();
+
+            // TakeDamage(int) を探す
+            MethodInfo singleIntMethod = type.GetMethod(
+                enemyDamageMethodName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new System.Type[] { typeof(int) },
+                null
+            );
+            if (singleIntMethod != null)
+            {
+                singleIntMethod.Invoke(behaviour, new object[] { damage });
+                return;
+            }
+
+            // TakeDamage(int, Vector3) を探す
+            MethodInfo intAndVec3Method = type.GetMethod(
+                enemyDamageMethodName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new System.Type[] { typeof(int), typeof(Vector3) },
+                null
+            );
+            if (intAndVec3Method != null)
+            {
+                intAndVec3Method.Invoke(behaviour, new object[] { damage, transform.position });
+                return;
+            }
+
+            // TakeDamage(int, Vector2) を探す
+            MethodInfo intAndVec2Method = type.GetMethod(
+                enemyDamageMethodName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new System.Type[] { typeof(int), typeof(Vector2) },
+                null
+            );
+            if (intAndVec2Method != null)
+            {
+                intAndVec2Method.Invoke(behaviour, new object[] { damage, (Vector2)transform.position });
+                return;
+            }
+        }
     }
 
     // シーンビューで爆発範囲を視覚化
@@ -151,10 +220,4 @@ public class Landmine : MonoBehaviour
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, explosionRadius);
     }
-}
-
-// プロジェクトに合わせて既存のダメージ処理に置き換えてもOKです
-public interface IDamageable
-{
-    void TakeDamage(int amount);
 }
