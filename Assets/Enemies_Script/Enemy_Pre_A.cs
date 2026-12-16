@@ -10,6 +10,7 @@ public class Enemy_Pre_A : MonoBehaviour
 
     [Header("検知の設定")]
     [SerializeField] private LayerMask groundLayer;         // 地面や壁と判定するレイヤー
+    [SerializeField] private LayerMask enemyLayer;         // 敵と判定するレイヤー
     [SerializeField] private float wallCheckDistance = 0.4f;   // 前方の壁の検知距離
 
     [Header("索敵の設定")]
@@ -60,9 +61,10 @@ public class Enemy_Pre_A : MonoBehaviour
 
         bool isWallAhead = Physics2D.Raycast(wallCheckPos, isFacingRight ? Vector2.right : Vector2.left, wallCheckDistance, groundLayer);
         bool isGroundAhead = Physics2D.Raycast(groundCheckPos, Vector2.down, 0.8f, groundLayer);
+        bool isEnemyAhead = Physics2D.Raycast(wallCheckPos, isFacingRight ? Vector2.right : Vector2.left, wallCheckDistance, enemyLayer);
 
         // 3. 【最優先】壁や崖がある場合は強制反転
-        if (isWallAhead || !isGroundAhead)
+        if (isWallAhead || !isGroundAhead || isEnemyAhead)
         {
             Flip();
         }

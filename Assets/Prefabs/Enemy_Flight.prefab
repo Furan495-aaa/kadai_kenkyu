@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 5099311125448975242}
   - component: {fileID: 1193636491160834703}
   - component: {fileID: -3875843406999063942}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Enemy_Flight
   m_TagString: Enemy
   m_Icon: {fileID: 0}
@@ -52,6 +52,8 @@ MonoBehaviour:
   moveSpeed: 2
   upSpeed: 2
   downSpeed: 2
+  keepDistance: 4
+  distanceTolerance: 0.6
   YHDist: 3
   YLDist: 0
   groundLayer:
@@ -75,9 +77,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Enemy_Attack_B8
   target: {fileID: 0}
   enemiesBullet: {fileID: 6692266960357395196, guid: 5d7f5f1082926014da00a9f4d629f0c0, type: 3}
-  bulletSpeedX: 7
+  bulletSpeed: 8
   adjustPosX: 0
   adjustPosY: 0
+  flipAdjustXWithScale: 1
   intervalTime: 3
 --- !u!212 &5650679629967041896
 SpriteRenderer:
